@@ -1,0 +1,51 @@
+{
+  "paths": {
+    "linux": {
+      "input": "/srv/media-renamer/input",
+      "output": "/srv/media-renamer/output",
+      "duplicates": "/srv/media-renamer/duplicates",
+      "finalImages": "/srv/media-renamer/final/images",
+      "finalVideo": "/srv/media-renamer/final/video"
+    },
+    "windows": {
+      "input": "C:\\renamer\\input",
+      "output": "C:\\renamer\\output",
+      "duplicates": "C:\\renamer\\duplicates",
+      "finalImages": "C:\\renamer\\final\\images",
+      "finalVideo": "C:\\renamer\\final\\video"
+    }
+  },
+  "useFallback": true,
+  "pathRules": [
+    {
+      "keyword": "canon",
+      "model": "Canon PowerShot SX210 IS",
+      "quicktime": ""
+    },
+    {
+      "keyword": "pentax",
+      "model": "PENTAX K10D",
+      "quicktime": ""
+    },
+    {
+      "keyword": "a50",
+      "model": "SM-A505FN",
+      "quicktime": "utc"
+    },
+    {
+      "keyword": "a53",
+      "model": "SM-A528B",
+      "quicktime": "utc"
+    },
+    {
+      "keyword": "sj6",
+      "model": "SJ6_LEGEND",
+      "quicktime": "local"
+    },
+    {
+      "keyword": "a57",
+      "model": "Galaxy A57 5G",
+      "quicktime": "utc"
+    }
+  ]
+}
