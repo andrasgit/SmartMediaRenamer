@@ -1,0 +1,25 @@
+# Local configuration
+.env
+.env.*
+config.local.json
+
+# Logs and local tool data
+logs/
+exiftool/
+*.log
+*.sha256
+
+# Test data
+tests/
+test-data/
+testdata/
+fixtures/
+
+# Files not needed to build the image
+.git/
+.gitignore
+CHANGELOG.md
+LICENSE
+README.md
+compose.yaml
+media_rename.ps1

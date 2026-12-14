@@ -1,0 +1,117 @@
+# This compose file defines two services: `media-renamer` and `media-renamer-live`.
+# The `media-renamer` service is the default service that runs in dry-run mode.
+# The `media-renamer-live` service is an optional service that runs in live mode.
+# The x-* sections define shared settings that are reused in both services.
+
+# Shared build and runtime settings for both services.
+x-common: &common
+  build:
+    context: .
+  image: smart-media-renamer
+  user: "${HOST_UID}:${HOST_GID}"
+  environment:
+    TZ: "${TZ:-UTC}"
+
+# Read-only application configuration mount.
+x-config-volume: &config-volume
+  type: bind
+  source: ./config.json
+  target: /app/config.json
+  read_only: true
+  bind:
+    create_host_path: false
+
+# Writable application logs mount.
+x-logs-volume: &logs-volume
+  type: bind
+  source: ./logs
+  target: /app/logs
+  bind:
+    create_host_path: false
+
+# Writable input mount for temporary overlap markers.
+x-media-input-volume: &media-input-volume
+  type: bind
+  source: ${MEDIA_INPUT:?Set MEDIA_INPUT in .env}
+  target: /data/input
+  bind:
+    create_host_path: false
+
+# Writable output mount.
+x-media-output-volume: &media-output-volume
+  type: bind
+  source: ${MEDIA_OUTPUT:?Set MEDIA_OUTPUT in .env}
+  target: /data/output
+  bind:
+    create_host_path: false
+
+# Writable duplicates mount.
+x-media-duplicates-volume: &media-duplicates-volume
+  type: bind
+  source: ${MEDIA_DUPLICATES:?Set MEDIA_DUPLICATES in .env}
+  target: /data/duplicates
+  bind:
+    create_host_path: false
+
+# Writable final images mount for temporary overlap markers.
+x-media-final-images-volume: &media-final-images-volume
+  type: bind
+  source: ${MEDIA_FINAL_IMAGES:?Set MEDIA_FINAL_IMAGES in .env}
+  target: /data/final-images
+  bind:
+    create_host_path: false
+
+# Writable final videos mount for temporary overlap markers.
+x-media-final-video-volume: &media-final-video-volume
+  type: bind
+  source: ${MEDIA_FINAL_VIDEOS:?Set MEDIA_FINAL_VIDEOS in .env}
+  target: /data/final-videos
+  bind:
+    create_host_path: false
+
+services:
+  media-renamer:
+    <<: *common
+    volumes:
+      - *media-input-volume
+      - *media-output-volume
+      - *media-duplicates-volume
+      - *media-final-images-volume
+      - *media-final-video-volume
+      - *config-volume
+      - *logs-volume
+    command:
+      - --dry-run
+      - --input
+      - /data/input
+      - --output
+      - /data/output
+      - --duplicates
+      - /data/duplicates
+      - --final-images
+      - /data/final-images
+      - --final-video
+      - /data/final-videos
+  media-renamer-live:
+    <<: *common
+    profiles:
+      - live
+    volumes:
+      - *media-input-volume
+      - *media-output-volume
+      - *media-duplicates-volume
+      - *media-final-images-volume
+      - *media-final-video-volume
+      - *config-volume
+      - *logs-volume
+    command:
+      - --input
+      - /data/input
+      - --output
+      - /data/output
+      - --duplicates
+      - /data/duplicates
+      - --final-images
+      - /data/final-images
+      - --final-video
+      - /data/final-videos

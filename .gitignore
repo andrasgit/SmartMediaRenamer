@@ -3,3 +3,4 @@ exiftool/
 *.sha256
 *.log
 config.local.json
+.env

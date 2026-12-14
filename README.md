@@ -4,7 +4,7 @@
 
 A cross-platform, metadata-based photo and video renamer for file-based media archives. Organize incoming files without rewriting embedded metadata or re-encoding media.
 
-**Version:** 1.0.0 · **Platforms:** Linux (Bash), Windows (PowerShell)
+**Version:** 1.0.0 · **Platforms:** Linux (Bash), Windows (PowerShell) or Docker
 
 ## Why this project exists
 
@@ -31,14 +31,14 @@ This tool grew out of a migration from Picasa and Advanced Renamer to a self-hos
 
 Download the repository and edit `config.json` before running either script. All five configured directories must already exist. Use disposable test copies first. Keep input, output, duplicates and archive roots separate; the two archive roots may be identical.
 
-Linux:
+### Linux
 
 ```bash
 bash media_rename.sh --dry-run
 bash media_rename.sh
 ```
 
-Windows (PowerShell, from the repository directory):
+### Windows
 
 ```powershell
 Unblock-File -Path .\media_rename.ps1
@@ -46,7 +46,22 @@ Unblock-File -Path .\media_rename.ps1
 .\media_rename.ps1
 ```
 
-**Without the dry-run flag, the tool moves files out of INPUT.** Review the dry-run log before running live. Dry-run creates a log and reads metadata, but does not intentionally move files or set their timestamps.
+### Docker Compose
+
+The docker compose executes as dry-run by default; edit `.env` with the five existing media directories and your local timezone):
+
+```bash
+cp .env.example .env
+docker compose run --build --rm media-renamer
+```
+
+Both services need write access to the configured media directories to create and remove temporary marker files that detect overlapping folders. These mounts are not read-only. Dry-run does not intentionally move media or change timestamps. To move files and update timestamps, explicitly use the live service:
+
+```bash
+docker compose --profile live run --build --rm media-renamer-live
+```
+
+**Without the dry-run flag, the tool moves files out of INPUT.** Review the dry-run log before running live. Dry-run creates a log, reads metadata, and briefly creates and removes empty overlap markers; it does not intentionally move files or set their timestamps.
 
 ## Configuration
 
