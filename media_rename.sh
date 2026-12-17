@@ -39,7 +39,7 @@ Usage: $0 [INPUT [OUTPUT [FINAL [DUPLICATES]]]] [--dry-run]
 Defaults:
   From $CONFIG
 Options: --config FILE (alias --path-list FILE) --use-fallback true|false
-All configured root directories must already exist.
+All configured root directories must exist and allow temporary marker-file creation.
 Named options override positional values. Without --dry-run, files are moved.
 EOF
 }
@@ -102,8 +102,8 @@ OUTPUT=${named[output]:-${paths[1]:-$DEFAULT_OUTPUT}}
 FINAL_IMAGES=${named[final-images]:-${named[final]:-${paths[2]:-$DEFAULT_FINAL}}}
 FINAL_VIDEO=${named[final-video]:-${named[final]:-${paths[2]:-$DEFAULT_FINAL_VIDEO}}}
 DUPLICATES=${named[duplicates]:-${paths[3]:-$DEFAULT_DUPLICATES}}
-for cmd in exiftool date stat touch find mv mkdir realpath; do command -v "$cmd" >/dev/null || { echo "Missing command: $cmd" >&2; exit 2; }; done
-# Validate all roots before any file processing or directory creation.
+for cmd in exiftool date stat touch find mv mkdir realpath mktemp; do command -v "$cmd" >/dev/null || { echo "Missing command: $cmd" >&2; exit 2; }; done
+# Validate all roots before creating overlap markers or processing media.
 for key in INPUT OUTPUT FINAL_IMAGES FINAL_VIDEO DUPLICATES; do
   path=${!key}
   [[ -d $path ]] || { echo "ERROR: missing root $key: $path" >&2; exit 2; }
@@ -112,13 +112,82 @@ for key in INPUT OUTPUT FINAL_IMAGES FINAL_VIDEO DUPLICATES; do
   printf -v "$key" '%s' "$resolved"
 done
 roots=("$INPUT" "$OUTPUT" "$DUPLICATES" "$FINAL_IMAGES" "$FINAL_VIDEO")
+root_names=(INPUT OUTPUT DUPLICATES FINAL_IMAGES FINAL_VIDEO)
 for ((i=0;i<5;i++)); do
   for ((j=i+1;j<5;j++)); do
     a=${roots[i]}; b=${roots[j]}
-    if (( i==3 && j==4 )) && [[ $a == "$b" ]]; then continue; fi
     [[ $a != "$b" && $a != "$b/"* && $b != "$a/"* ]] || { echo "ERROR: overlapping roots: $a / $b" >&2; exit 2; }
   done
 done
+
+marker_files=()
+marker_names=()
+marker_scan_file=""
+index_dir=""
+cleanup() {
+  local marker
+  for marker in "${marker_files[@]}"; do
+    if rm -f -- "$marker"; then
+      printf 'REMOVE OVERLAP MARKER: %s\n' "$marker"
+    else
+      printf 'ERROR: failed to remove overlap marker: %s\n' "$marker" >&2
+    fi
+  done
+  if [[ -n $marker_scan_file ]]; then
+    rm -f -- "$marker_scan_file" || printf 'ERROR: failed to remove marker scan file: %s\n' "$marker_scan_file" >&2
+  fi
+  if [[ -n $index_dir ]]; then
+    rm -rf -- "$index_dir" || printf 'ERROR: failed to remove temporary index: %s\n' "$index_dir" >&2
+  fi
+}
+trap cleanup EXIT
+
+declare -A marker_owner=()
+for ((i=0;i<5;i++)); do
+  marker=$(mktemp -- "${roots[i]}/.smr-${root_names[i],,}.XXXXXXXX") || {
+    echo "ERROR: cannot create temporary overlap marker for ${root_names[i]}: ${roots[i]}" >&2
+    exit 2
+  }
+  marker_files+=("$marker")
+  marker_names+=("${marker##*/}")
+  marker_owner["${marker##*/}"]=$i
+  printf 'CREATE OVERLAP MARKER: %s: %s\n' "${root_names[i]}" "$marker"
+done
+marker_scan_file=$(mktemp) || { echo 'ERROR: cannot create temporary marker scan file' >&2; exit 2; }
+
+for ((i=0;i<5;i++)); do
+  find_args=("${roots[i]}" -type f '(')
+  first_marker=1
+  for marker_name in "${marker_names[@]}"; do
+    (( first_marker )) || find_args+=(-o)
+    find_args+=(-name "$marker_name")
+    first_marker=0
+  done
+  find_args+=(')' -print0)
+  if ! find "${find_args[@]}" > "$marker_scan_file"; then
+    echo "ERROR: failed to check overlap markers under ${root_names[i]}: ${roots[i]}" >&2
+    exit 2
+  fi
+  while IFS= read -r -d '' found_marker; do
+    marker_name=${found_marker##*/}
+    owner=${marker_owner[$marker_name]}
+    [[ ! -s $found_marker ]] || { echo "ERROR: overlap marker is not empty: $found_marker" >&2; exit 2; }
+    if (( owner != i )); then
+      printf 'ERROR: overlapping roots: %s (%s) contains the marker for %s (%s)\n' \
+        "${root_names[i]}" "${roots[i]}" "${root_names[owner]}" "${roots[owner]}" >&2
+      exit 2
+    fi
+  done < "$marker_scan_file"
+done
+
+for marker in "${marker_files[@]}"; do
+  rm -f -- "$marker" || { echo "ERROR: failed to remove overlap marker: $marker" >&2; exit 2; }
+  printf 'REMOVE OVERLAP MARKER: %s\n' "$marker"
+done
+marker_files=()
+rm -f -- "$marker_scan_file" || { echo "ERROR: failed to remove marker scan file: $marker_scan_file" >&2; exit 2; }
+marker_scan_file=""
+
 printf 'CONFIG: %s\nUSE_FALLBACK: %s\n' "$CONFIG" "$USE_FALLBACK"
 printf 'INPUT: %s\nOUTPUT: %s\nFINAL_IMAGES: %s\nFINAL_VIDEO: %s\nDUPLICATES: %s\n' "$INPUT" "$OUTPUT" "$FINAL_IMAGES" "$FINAL_VIDEO" "$DUPLICATES"
 if (( DRY_RUN )); then echo 'MODE: DRY-RUN'; else echo 'MODE: LIVE'; fi
@@ -196,7 +265,6 @@ model_for() {
 # Build indexes before processing; fail closed if traversal fails.
 declare -A final_images=() final_video=() planned=()
 index_dir=$(mktemp -d) || exit 2
-trap 'rm -rf -- "$index_dir"' EXIT
 for kind in images video; do
   if [[ $kind == images ]]; then root=$FINAL_IMAGES; else root=$FINAL_VIDEO; fi
   log "INDEX FINAL $kind: $root"
