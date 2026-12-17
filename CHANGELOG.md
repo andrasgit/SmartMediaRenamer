@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Features
+
+- Add Docker support and media-root overlap validation.
+
 ## [1.0.0] - 2026-12-10
 
 Initial release candidate, based on validated Linux V16 and Windows V17.
